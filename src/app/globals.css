@@ -5,11 +5,15 @@
 
 @import "tw-animate-css";
 @import "./shadcn.css";
+@import "./fonts.css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
   --font-size: 16px;
+  --font-inter: "Inter";
+  --font-montserrat: "Montserrat";
+  --font-nunito-sans: "Nunito Sans";
   --font-display: var(--font-montserrat), "Montserrat", "Noto Sans KR", sans-serif;
   --font-body: var(--font-nunito-sans), "Nunito Sans", "Noto Sans KR", sans-serif;
   --card: oklch(1 0 0);
