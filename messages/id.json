@@ -101,6 +101,11 @@
       "track": "{count, plural, one {# lagu} other {# lagu}}",
       "inPeriod": "di {period}",
       "total": "total"
+    },
+    "viewShort": {
+      "all": "Semua",
+      "saved": "Saved",
+      "mine": "Mine"
     }
   },
   "addTrack": {
@@ -123,9 +128,14 @@
       "failedToPreview": "Failed to preview link",
       "confirmDuplicate": "Confirm that this is an intentional re-share",
       "failedToRead": "Gagal membaca lagu yang ditambahkan",
-      "somethingWentWrong": "Terjadi kesalahan"
+      "somethingWentWrong": "Terjadi kesalahan",
+      "invalidUrl": "Use a valid YouTube watch, share, embed, or Shorts URL.",
+      "clipboardBlocked": "Clipboard access was blocked. Paste the link into the field instead."
     },
-    "signInToAddTrack": "Masuk dengan akun {domain} untuk menambahkan lagu"
+    "signInToAddTrack": "Masuk dengan akun {domain} untuk menambahkan lagu",
+    "linkReady": "Link ready",
+    "automaticPreview": "Track details load automatically. Nothing is submitted until you confirm.",
+    "previewLoaded": "Preview loaded automatically"
   },
   "videoPlayer": {
     "iframeTitle": "Video YouTube",
@@ -134,13 +144,13 @@
     "openComments": "Buka komentar",
     "added": "Ditambahkan {date}",
     "byArtist": "oleh {artist}",
-    "signInToLike": "Masuk dengan akun {domain} untuk menyukai"
-    ,"save": "Save"
-    ,"saved": "Saved"
-    ,"removeSaved": "Remove from saved"
-    ,"share": "Share"
-    ,"delete": "Delete"
-    ,"viaAgent": "via {agent}"
+    "signInToLike": "Masuk dengan akun {domain} untuk menyukai",
+    "save": "Save",
+    "saved": "Saved",
+    "removeSaved": "Remove from saved",
+    "share": "Share",
+    "delete": "Delete",
+    "viaAgent": "via {agent}"
   },
   "agentAccessDialog": {
     "title": "Agent access",
@@ -205,7 +215,9 @@
       "somethingWentWrong": "Terjadi kesalahan"
     },
     "signInToLike": "Masuk dengan akun {domain} untuk menyukai",
-    "signInToInteract": "Masuk dengan akun {domain} untuk menambahkan lagu / menyukai / berkomentar"
+    "signInToInteract": "Masuk dengan akun {domain} untuk menambahkan lagu / menyukai / berkomentar",
+    "like": "Suka",
+    "unlike": "Batal suka"
   },
   "recap": {
     "title": "Playlist recap",
@@ -236,5 +248,51 @@
     "title": "Terjadi kesalahan",
     "description": "Playlist tidak dapat dimuat. Silakan coba lagi dalam beberapa saat.",
     "tryAgain": "Coba lagi"
+  },
+  "library": {
+    "home": "FM Playlist home",
+    "playlist": "Playlist",
+    "activity": "Activity",
+    "recap": "Recap",
+    "share": "Share",
+    "shareTrack": "Tambah Lagu",
+    "notifications": "Notifications",
+    "noNotifications": "No unread notifications",
+    "accountSettings": "Open account and settings",
+    "agentApiGuide": "Agent API guide",
+    "guest": "Guest listener",
+    "communityPlaylist": "Community playlist",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "archivePeriod": "Archive period",
+    "allTime": "All time",
+    "allOfYear": "All of {year}",
+    "periodStats": "{tracks, plural, one {# track} other {# tracks}} · {contributors, plural, one {# contributor} other {# contributors}}",
+    "tagline": "A shared archive of the FM crew’s music",
+    "filterSort": "Filter and sort tracks",
+    "listeningProgress": "Listening progress",
+    "clearFilters": "Clear filters",
+    "showing": "Showing {from}–{to} of {total}",
+    "previous": "Previous",
+    "next": "Next",
+    "selectedPlayer": "Selected track player",
+    "footer": "Made for discovering each other’s music, one track at a time.",
+    "nowPlaying": "Now playing",
+    "mobilePlayerDescription": "Expanded mobile YouTube player",
+    "signInTitle": "Sign in to join in",
+    "unknownArtist": "Unknown artist",
+    "playTrack": "Play: {title} by {artist}",
+    "nowPlayingTrack": "Now playing: {title} by {artist}",
+    "openPlayer": "Open player for {title}",
+    "expandPlayer": "Expand player",
+    "playVideo": "Open and play video",
+    "loading": "Memuat...",
+    "activityDescription": "The latest shares, likes, comments, and replies across FM Playlist.",
+    "emptyRecap": "Share a track in this period to start the story.",
+    "paste": "Paste",
+    "cancel": "Cancel",
+    "optional": "Optional",
+    "noteLabel": "Why this track?",
+    "trackList": "{period} track list"
   }
 }

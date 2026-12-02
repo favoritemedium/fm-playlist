@@ -1,9 +1,11 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
-import { Montserrat, Nunito_Sans } from "next/font/google";
+import { Montserrat, Nunito_Sans, Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import "./globals.css";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 const montserrat = Montserrat({
   subsets: ["latin", "vietnamese"],
@@ -32,21 +34,18 @@ export default async function RootLayout({
 }) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const content = <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>;
 
   return (
     <html
       lang={locale}
-      className={`${montserrat.variable} ${nunitoSans.variable}`}
+      className={`${montserrat.variable} ${nunitoSans.variable} ${inter.variable} font-sans`}
     >
       <head>
         <link rel="alternate" type="text/plain" href="/llms.txt" title="AI agent guide" />
       </head>
       <body>
-        <ClerkProvider>
-          <NextIntlClientProvider messages={messages}>
-            {children}
-          </NextIntlClientProvider>
-        </ClerkProvider>
+        <ClerkProvider>{content}</ClerkProvider>
       </body>
     </html>
   );

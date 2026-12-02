@@ -1,65 +1,34 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
-import { motion } from "motion/react";
-import {
-  ArrowDownUp,
-  Bell,
-  X,
-  AlertTriangle,
-  ListMusic,
-  Bookmark,
-  User,
-  CheckCircle2,
-  Sparkles,
-  Filter,
-} from "lucide-react";
-import { SignOutButton } from "@clerk/nextjs";
-import { PlaylistSettings } from "./PlaylistSettings";
-import { LanguageDropdown } from "./LanguageDropdown";
-import type {
-  AppNotification,
-  Song,
-  SongEngagementEvent,
-  SongEngagementSummary,
-} from "@/types/song";
-import {
-  ALL_FILTER_VALUE,
-  getCurrentMonth,
-  getCurrentYear,
-  isAllFilterValue,
-  type PlaylistFilterValue,
-  ALLOWED_EMAIL_DOMAIN,
-} from "@/lib/constants";
+import Image from "next/image";
+import { SignInButton, SignOutButton } from "@clerk/nextjs";
+import { useLocale, useTranslations } from "next-intl";
+import { Activity, AlertTriangle, Bell, Bot, Check, ChevronLeft, ChevronRight, Globe2, LibraryBig, ListFilter, ListMusic, LogOut, MessageSquare, Music2, Plus, Search, Settings2, SlidersHorizontal, Sparkles, UserRound, X } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
-import { PlaylistRecap } from "./PlaylistRecap";
-import { ActivityPanel } from "./ActivityPanel";
-import { MonthYearFilter } from "./MonthYearFilter";
-import { SearchBar } from "./SearchBar";
-import { VideoPlayer } from "./VideoPlayer";
-import { ThumbnailGrid } from "./ThumbnailGrid";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { GoogleIcon } from "@/components/ui/GoogleIcon";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ActivityFeed, RecapPanel } from "@/components/library/LibraryPanels";
+import { MiniPlayer, PlayerPanel } from "@/components/library/PlayerPanel";
+import { TrackList } from "@/components/library/TrackList";
 import { AddTrackDialog } from "./AddTrackDialog";
-import { EngagementDialog } from "./EngagementDialog";
-import { DeleteSongDialog } from "./DeleteSongDialog";
 import { AgentAccessDialog } from "./AgentAccessDialog";
+import { DeleteSongDialog } from "./DeleteSongDialog";
+import { EngagementDialog } from "./EngagementDialog";
 import { useEngagementEvents } from "./useEngagementEvents";
-import {
-  usePlaylistFiltering,
-  type PlaylistSortMode,
-  type PlaylistViewMode,
-} from "./usePlaylistFiltering";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { songMatchesMonthYearFilter, usePlaylistFiltering, type PlaylistSortMode, type PlaylistViewMode } from "./usePlaylistFiltering";
+import { locales, type Locale } from "@/i18n/config";
+import { ALL_FILTER_VALUE, ALLOWED_EMAIL_DOMAIN, getCurrentMonth, getCurrentYear, isAllFilterValue , type PlaylistFilterValue } from "@/lib/constants";
 import { updateLikerInCache } from "@/lib/likers-cache";
-import { useTranslations } from "next-intl";
+import type { ActivityItem, AppNotification, Song, SongEngagementEvent, SongEngagementSummary } from "@/types/song";
+
+const LIBRARY_PAGE_SIZE = 10;
+const LANGUAGE_NAMES: Record<Locale, string> = { en: "English", ko: "한국어", id: "Bahasa Indonesia", si: "සිංහල", ta: "தமிழ்", vi: "Tiếng Việt" };
 
 interface PlaylistViewProps {
   initialSongs: Song[];
@@ -110,17 +79,23 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
   const [continuePlaying, setContinuePlaying] = useState(false);
   const [shouldAutoplayActiveVideo, setShouldAutoplayActiveVideo] =
     useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [authPromptOpen, setAuthPromptOpen] = useState(false);
+  const [mobilePlayerOpen, setMobilePlayerOpen] = useState(false);
+  const [tab, setTab] = useState("playlist");
+  const [page, setPage] = useState(1);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
+  const [activityStatus, setActivityStatus] = useState<"loading" | "ready" | "error">("loading");
   const t = useTranslations("playlist");
   const tEngagement = useTranslations("engagement");
   const tHome = useTranslations("home");
   const tAuth = useTranslations("auth");
+  const tLibrary = useTranslations("library");
+  const tSettings = useTranslations("settings");
+  const locale = useLocale() as Locale;
+  const isLoggedIn = Boolean(user) && !isForbidden;
 
-  const {
-    availableYears,
-    availableMonths,
-    filteredSongs,
-    getAvailableMonthsForYear,
-  } = usePlaylistFiltering({
+  const { filteredSongs } = usePlaylistFiltering({
     songs,
     searchQuery,
     selectedYear,
@@ -130,6 +105,8 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
     playedSongIds,
     currentUserId: user?.id,
   });
+
+  const pageCount = Math.max(1, Math.ceil(filteredSongs.length / LIBRARY_PAGE_SIZE));
 
   useEffect(() => {
     try {
@@ -200,6 +177,24 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
   }, [user]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/activity", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Activity unavailable");
+        return response.json() as Promise<{ activity?: ActivityItem[] }>;
+      })
+      .then((data) => { setActivity(data.activity || []); setActivityStatus("ready"); })
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setActivityStatus("error");
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => { setPage(1); }, [searchQuery, selectedMonth, selectedYear, sortMode, viewMode]);
+  useEffect(() => { if (page > pageCount) setPage(pageCount); }, [page, pageCount]);
+
+  useEffect(() => {
     if (!requestedSongId) return;
     const requested = songs.find((song) => song.id === requestedSongId);
     if (requested) {
@@ -211,35 +206,6 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
     }
   }, [requestedSongId, songs]);
 
-  // Keep year and month selection valid as the search result set changes.
-  useEffect(() => {
-    let nextYear = selectedYear;
-    let nextMonth = selectedMonth;
-
-    if (!isAllFilterValue(selectedYear) && !availableYears.includes(selectedYear)) {
-      nextYear = ALL_FILTER_VALUE;
-      nextMonth = ALL_FILTER_VALUE;
-    }
-
-    const monthsForYear = getAvailableMonthsForYear(nextYear);
-    if (!isAllFilterValue(nextMonth) && !monthsForYear.includes(nextMonth)) {
-      nextMonth = ALL_FILTER_VALUE;
-    }
-
-    if (nextYear !== selectedYear) {
-      setSelectedYear(nextYear);
-    }
-
-    if (nextMonth !== selectedMonth) {
-      setSelectedMonth(nextMonth);
-    }
-  }, [
-    availableYears,
-    getAvailableMonthsForYear,
-    selectedMonth,
-    selectedYear,
-  ]);
-
   // Auto-select first video when filter changes
   const currentActive = useMemo(() => {
     if (activeVideo) {
@@ -248,6 +214,28 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
     }
     return filteredSongs[0] || null;
   }, [filteredSongs, activeVideo]);
+
+  const periodSongs = useMemo(
+    () => songs.filter((song) => songMatchesMonthYearFilter(song, selectedYear, selectedMonth)),
+    [songs, selectedMonth, selectedYear]
+  );
+  const archivePeriods = useMemo(() => {
+    const months = new Map<string, { year: number; month: number }>();
+    songs.forEach((song) => months.set(`${song.year}-${song.month}`, { year: song.year, month: song.month }));
+    months.set(`${getCurrentYear()}-${getCurrentMonth()}`, { year: getCurrentYear(), month: getCurrentMonth() });
+    const sortedMonths = [...months.values()].sort((a, b) => a.year - b.year || a.month - b.month);
+    const years = [...new Set(songs.map((song) => song.year).concat(getCurrentYear()))].sort((a, b) => b - a);
+    return { months: sortedMonths, years };
+  }, [songs]);
+  const periodLabel = useMemo(() => {
+    if (isAllFilterValue(selectedYear)) return tLibrary("allTime");
+    if (isAllFilterValue(selectedMonth)) return String(selectedYear);
+    return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(selectedYear, selectedMonth - 1, 1)));
+  }, [locale, selectedMonth, selectedYear, tLibrary]);
+  const periodValue = `${selectedYear}:${selectedMonth}`;
+  const periodIndex = archivePeriods.months.findIndex((period) => period.year === selectedYear && period.month === selectedMonth);
+  const contributorCount = new Set(periodSongs.map((song) => song.submitterName)).size;
+  const visibleSongs = filteredSongs.slice((page - 1) * LIBRARY_PAGE_SIZE, page * LIBRARY_PAGE_SIZE);
 
   const engagementSong = useMemo(() => {
     if (!engagementSongId) return null;
@@ -332,7 +320,11 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
   }, []);
 
   const handleBookmarkToggle = useCallback(async (song: Song) => {
-    if (!user || pendingBookmarkSongIds.has(song.id)) return;
+    if (!isLoggedIn) {
+      if (!user) setAuthPromptOpen(true);
+      return;
+    }
+    if (pendingBookmarkSongIds.has(song.id)) return;
     const nextBookmarked = !song.bookmarked;
     setSongs((current) => current.map((item) => item.id === song.id ? { ...item, bookmarked: nextBookmarked } : item));
     setBookmarkPending(song.id, true);
@@ -345,7 +337,7 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
     } finally {
       setBookmarkPending(song.id, false);
     }
-  }, [pendingBookmarkSongIds, setBookmarkPending, t, user]);
+  }, [isLoggedIn, pendingBookmarkSongIds, setBookmarkPending, t, user]);
 
   const setLikePending = useCallback((songId: string, pending: boolean) => {
     setPendingLikeSongIds((current) => {
@@ -361,7 +353,11 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
 
   const handleLikeToggle = useCallback(
     async (song: Song) => {
-      if (!user || pendingLikeSongIds.has(song.id)) return;
+      if (!isLoggedIn) {
+        if (!user) setAuthPromptOpen(true);
+        return;
+      }
+      if (pendingLikeSongIds.has(song.id)) return;
 
       const nextLiked = !song.userLiked;
       const previousSummary: SongEngagementSummary = {
@@ -432,7 +428,7 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
         setLikePending(song.id, false);
       }
     },
-    [applyEngagementSummary, pendingLikeSongIds, setLikePending, user, tEngagement]
+    [applyEngagementSummary, isLoggedIn, pendingLikeSongIds, setLikePending, user, tEngagement]
   );
 
   useEffect(() => {
@@ -491,34 +487,12 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
     }
   }, [continuePlaying, filteredSongs, currentActive]);
 
-  const handleYearChange = useCallback(
-    (year: PlaylistFilterValue) => {
-      setSelectedYear(year);
-
-      if (isAllFilterValue(year)) {
-        setSelectedMonth(ALL_FILTER_VALUE);
-      } else if (!isAllFilterValue(selectedMonth)) {
-        const monthsForYear = getAvailableMonthsForYear(year);
-        setSelectedMonth(
-          monthsForYear[monthsForYear.length - 1] ?? ALL_FILTER_VALUE
-        );
-      }
-
-      setActiveVideo(null);
-      setShouldAutoplayActiveVideo(false);
-    },
-    [getAvailableMonthsForYear, selectedMonth]
-  );
-
-  const handleMonthChange = useCallback((month: PlaylistFilterValue) => {
-    setSelectedMonth(month);
-    setShouldAutoplayActiveVideo(false);
-  }, []);
 
   const handleSongSelect = useCallback(
     (song: Song) => {
       setActiveVideo(song);
       setShouldAutoplayActiveVideo(autoplayEnabled);
+      if (window.matchMedia("(max-width: 1023px)").matches) setMobilePlayerOpen(true);
       setPlayedSongIds((current) => {
         if (current.has(song.id)) return current;
         const next = new Set(current).add(song.id);
@@ -537,6 +511,10 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
     setSongs((prev) => [song, ...prev]);
     setSelectedYear(song.year);
     setSelectedMonth(song.month);
+    setViewMode("all");
+    setSearchQuery("");
+    setTab("playlist");
+    setPage(1);
     setActiveVideo(song);
     setShouldAutoplayActiveVideo(false);
   }, []);
@@ -614,316 +592,169 @@ export function PlaylistView({ initialSongs, user, isForbidden = false }: Playli
     );
   }, []);
 
+  const handlePeriodChange = useCallback((value: string) => {
+    const [year, month] = value.split(":");
+    setSelectedYear(year === ALL_FILTER_VALUE ? ALL_FILTER_VALUE : Number(year));
+    setSelectedMonth(month === ALL_FILTER_VALUE ? ALL_FILTER_VALUE : Number(month));
+    setActiveVideo(null);
+    setShouldAutoplayActiveVideo(false);
+    setMobilePlayerOpen(false);
+  }, []);
+
+  const movePeriod = useCallback((direction: -1 | 1) => {
+    const next = archivePeriods.months[periodIndex + direction];
+    if (next) handlePeriodChange(`${next.year}:${next.month}`);
+  }, [archivePeriods.months, handlePeriodChange, periodIndex]);
+
+  const selectFromPanel = useCallback((song: Song) => {
+    setSelectedYear(song.year);
+    setSelectedMonth(song.month);
+    setViewMode("all");
+    setSearchQuery("");
+    setTab("playlist");
+    setPage(1);
+    handleSongSelect(song);
+  }, [handleSongSelect]);
+
+  const changeLanguage = useCallback((nextLocale: Locale) => {
+    document.cookie = `NEXT_LOCALE=${nextLocale}; path=/; max-age=31536000; SameSite=Lax`;
+    window.location.reload();
+  }, []);
+
+  const player = currentActive ? (
+    <PlayerPanel
+      song={currentActive}
+      autoplay={shouldAutoplayActiveVideo && activeVideo?.id === currentActive.id}
+      continuePlaying={continuePlaying}
+      onContinuePlayingChange={(value) => { if (value !== continuePlaying) handleContinuePlayingToggle(); }}
+      onEnded={handleVideoEnd}
+      onLike={handleLikeToggle}
+      onBookmark={handleBookmarkToggle}
+      onComments={handleOpenEngagement}
+      onShare={handleShare}
+      onDelete={user?.id && !isForbidden && currentActive.submitterUserId === user.id ? setSongPendingDeletion : undefined}
+      isLikePending={pendingLikeSongIds.has(currentActive.id)}
+      isBookmarkPending={pendingBookmarkSongIds.has(currentActive.id)}
+      isLoggedIn={isLoggedIn}
+    />
+  ) : null;
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
-        <Header
-          user={user}
-          settings={
-            <div className="flex items-center gap-2">
-              <LanguageDropdown />
-              <PlaylistSettings
-                startPlayingWhenSelected={autoplayEnabled}
-                onStartPlayingWhenSelectedChange={handleAutoplayToggle}
-                continuePlayingPlaylist={continuePlaying}
-                onContinuePlayingPlaylistChange={handleContinuePlayingToggle}
-                onOpenAgentAccess={
-                  user && !isForbidden ? (returnFocusTo) => {
-                    agentAccessReturnFocusRef.current = returnFocusTo;
-                    setAgentAccessOpen(true);
-                  } : undefined
-                }
-              />
+      <div className="fm-library min-h-screen bg-[#fafafa] pb-28 text-foreground lg:pb-0">
+        <header className="sticky top-0 z-30 border-b bg-white/95 backdrop-blur-lg">
+          <div className="mx-auto flex h-16 max-w-[1380px] items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-8">
+            <a href="#library-browser" className="flex shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={tLibrary("home")}>
+              <Image src="/images/fm_logo_short.svg" alt="" width={39} height={36} priority className="h-9 w-[39px] shrink-0" />
+              <span className="hidden text-[17px] font-bold tracking-[-0.03em] min-[400px]:inline">FM Playlist</span>
+            </a>
+            <Tabs value={tab} onValueChange={setTab} className="hidden lg:block">
+              <TabsList variant="line" className="h-16 gap-6">
+                <TabsTrigger value="playlist" className="px-0 after:-bottom-[-22px]">{tLibrary("playlist")}</TabsTrigger>
+                <TabsTrigger value="activity" className="px-0 after:-bottom-[-22px]">{tLibrary("activity")}</TabsTrigger>
+                <TabsTrigger value="recap" className="px-0 after:-bottom-[-22px]">{tLibrary("recap")}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+              <Button type="button" className="h-9 bg-[var(--chart-2)] px-3 text-white hover:bg-[var(--chart-2)]/90 sm:px-4" onClick={() => setShareOpen(true)}><Plus /><span className="sm:hidden">{tLibrary("share")}</span><span className="hidden sm:inline">{tLibrary("shareTrack")}</span></Button>
+              {isLoggedIn && <DropdownMenu>
+                <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="relative" aria-label={tLibrary("notifications")}><Bell />{notifications.length > 0 && <span className="absolute right-1 top-1 grid size-4 place-items-center rounded-full bg-[var(--chart-2)] text-[9px] text-white">{Math.min(notifications.length, 9)}</span>}</Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[min(22rem,calc(100vw-2rem))] p-2">
+                  <DropdownMenuLabel>{tLibrary("notifications")}</DropdownMenuLabel><DropdownMenuSeparator />
+                  {notifications.length === 0 ? <p className="px-2 py-5 text-center text-xs text-muted-foreground">{tLibrary("noNotifications")}</p> : notifications.map((notification) => (
+                    <div key={notification.id} className="flex items-start gap-1 rounded-md hover:bg-muted">
+                      <DropdownMenuItem className="min-w-0 flex-1 items-start py-2.5" onSelect={() => handleNotificationOpen(notification)}><MessageSquare className="mt-0.5 shrink-0 text-[var(--chart-2)]" /><span className="min-w-0 text-xs font-medium">{notification.type === "reply" ? t("notification.newReply", { name: notification.actorName }) : t("notification.newComment", { name: notification.actorName })}</span></DropdownMenuItem>
+                      <Button type="button" variant="ghost" size="icon-sm" className="mt-1 shrink-0" onClick={() => dismissNotification(notification.id)} aria-label={t("notification.dismissNotification")}><X /></Button>
+                    </div>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button ref={agentAccessReturnFocusRef} type="button" variant="ghost" size="icon" className="rounded-full" aria-label={tLibrary("accountSettings")}>
+                    {user?.picture ? <Image src={user.picture} alt="" width={32} height={32} className="size-8 rounded-full object-cover" /> : <span className="grid size-8 place-items-center rounded-full bg-secondary text-xs font-semibold">{user?.name ? user.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() : <UserRound className="size-4" />}</span>}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64 p-1.5">
+                  <DropdownMenuLabel className="px-2 py-2"><span className="block truncate text-sm text-foreground">{user?.name || tLibrary("guest")}</span>{user?.email && <span className="mt-0.5 block truncate font-normal">{user.email}</span>}</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="flex items-center gap-2"><Settings2 className="size-3.5" /> {tSettings("playback.sectionTitle")}</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem checked={autoplayEnabled} onCheckedChange={() => handleAutoplayToggle()} onSelect={(event) => event.preventDefault()}>{tSettings("playback.autoPlay.label")}</DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem checked={continuePlaying} onCheckedChange={() => handleContinuePlayingToggle()} onSelect={(event) => event.preventDefault()}>{tSettings("playback.continuePlaying.label")}</DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger><Globe2 /> {tSettings("language.sectionTitle")} <span className="ml-auto text-xs uppercase text-muted-foreground">{locale}</span></DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-52"><DropdownMenuRadioGroup value={locale} onValueChange={(value) => changeLanguage(value as Locale)}>{locales.map((code) => <DropdownMenuRadioItem key={code} value={code}>{LANGUAGE_NAMES[code]}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  {isLoggedIn && <DropdownMenuItem onSelect={() => setAgentAccessOpen(true)}><Bot /> {tSettings("agentAccess")}</DropdownMenuItem>}
+                  <DropdownMenuItem asChild><a href="/agent-api.md" target="_blank" rel="noreferrer"><ListMusic /> {tLibrary("agentApiGuide")}</a></DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  {user ? <SignOutButton><DropdownMenuItem variant="destructive"><LogOut /> {tAuth("signOut")}</DropdownMenuItem></SignOutButton> : <SignInButton forceRedirectUrl="/" signUpForceRedirectUrl="/"><DropdownMenuItem><GoogleIcon className="size-4" /> {tAuth("signIn")}</DropdownMenuItem></SignInButton>}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-          }
-        />
+          </div>
+        </header>
 
-        {isForbidden && (
-          <Alert
-            variant="destructive"
-            className="border-2 border-destructive bg-destructive/5 text-left mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 rounded-2xl shadow-lg"
-          >
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
-              <div>
-                <AlertTitle className="text-sm font-black text-destructive leading-tight mb-0.5">
-                  {tHome("auth.notAllowedTitle")}
-                </AlertTitle>
-                <AlertDescription className="text-xs font-semibold text-destructive/80 leading-normal">
-                  {tHome("auth.notAllowedDescription", { domain: ALLOWED_EMAIL_DOMAIN })}
-                </AlertDescription>
-              </div>
-            </div>
-            <div className="flex gap-2 shrink-0 self-end md:self-center">
-              <SignOutButton>
-                <Button size="sm" className="bg-destructive hover:bg-destructive/90 text-white font-bold text-xs py-1 h-8 rounded-xl cursor-pointer shadow-lg shadow-destructive/20">
-                  {tAuth("signOut")}
-                </Button>
-              </SignOutButton>
-            </div>
-          </Alert>
-        )}
-
-        {/* Unified Discovery Toolbar */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-          className="mb-6 sm:mb-8 rounded-2xl bg-white/90 border border-border/80 shadow-sm backdrop-blur-md p-2.5 sm:p-2.5"
-        >
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-2">
-            
-            {/* Search Input: Full width on mobile, compact on desktop */}
-            <div className="w-full lg:w-72 xl:w-80 lg:order-2">
-              <SearchBar value={searchQuery} onChange={setSearchQuery} />
-            </div>
-
-            {/* Filter Controls: 2x2 Grid on Mobile (<sm), Flex-Row on Tablet/Desktop (sm+) */}
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 flex-1 min-w-0 lg:order-1">
-              
-              {/* Date Filter */}
-              <div className="col-span-1 sm:w-auto min-w-0">
-                <MonthYearFilter
-                  availableYears={availableYears}
-                  availableMonths={availableMonths}
-                  selectedYear={selectedYear}
-                  selectedMonth={selectedMonth}
-                  onYearChange={handleYearChange}
-                  onMonthChange={handleMonthChange}
-                />
-              </div>
-
-              {/* View Mode Filter */}
-              <div className="col-span-1 flex items-center justify-between gap-1.5 bg-neutral-100/80 hover:bg-neutral-100 px-2.5 rounded-xl border border-border/60 transition-colors h-9 min-w-0">
-                <Filter className="size-3.5 text-secondary shrink-0" strokeWidth={2.5} />
-                <Select value={viewMode} onValueChange={(value) => setViewMode(value as PlaylistViewMode)}>
-                  <SelectTrigger
-                    aria-label={t("view.ariaLabel")}
-                    className="h-7 border-0 bg-transparent px-1 text-xs font-bold shadow-none hover:text-primary focus:ring-0 w-full justify-between sm:w-auto"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">
-                      <span className="flex items-center gap-1.5">
-                        <ListMusic className="size-3.5 text-secondary" />
-                        <span>{t("view.all")}</span>
-                      </span>
-                    </SelectItem>
-                    <SelectItem value="saved">
-                      <span className="flex items-center gap-1.5">
-                        <Bookmark className="size-3.5 text-primary" />
-                        <span>{t("view.saved")}</span>
-                      </span>
-                    </SelectItem>
-                    <SelectItem value="mine">
-                      <span className="flex items-center gap-1.5">
-                        <User className="size-3.5 text-secondary" />
-                        <span>{t("view.mine")}</span>
-                      </span>
-                    </SelectItem>
-                    <SelectItem value="played">
-                      <span className="flex items-center gap-1.5">
-                        <CheckCircle2 className="size-3.5 text-emerald-600" />
-                        <span>{t("view.played")}</span>
-                      </span>
-                    </SelectItem>
-                    <SelectItem value="unplayed">
-                      <span className="flex items-center gap-1.5">
-                        <Sparkles className="size-3.5 text-amber-500" />
-                        <span>{t("view.unplayed")}</span>
-                      </span>
-                    </SelectItem>
+        <main className="mx-auto max-w-[1380px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+          {isForbidden && <Alert variant="destructive" className="mb-5 flex items-start gap-3 border-destructive/30 bg-destructive/5"><AlertTriangle className="mt-0.5 size-4" /><div><AlertTitle>{tHome("auth.notAllowedTitle")}</AlertTitle><AlertDescription>{tHome("auth.notAllowedDescription", { domain: ALLOWED_EMAIL_DOMAIN })}</AlertDescription></div></Alert>}
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{tLibrary("communityPlaylist")}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-2 sm:gap-3">
+                <h1 className="text-3xl font-semibold tracking-[-0.04em] sm:text-[34px]">{periodLabel}</h1>
+                <div className="flex items-center gap-1 pt-1"><Button type="button" variant="outline" size="icon-sm" className="size-8" disabled={periodIndex <= 0} onClick={() => movePeriod(-1)} aria-label={tLibrary("previousMonth")}><ChevronLeft /></Button><Button type="button" variant="outline" size="icon-sm" className="size-8" disabled={periodIndex < 0 || periodIndex >= archivePeriods.months.length - 1} onClick={() => movePeriod(1)} aria-label={tLibrary("nextMonth")}><ChevronRight /></Button></div>
+                <Select value={periodValue} onValueChange={handlePeriodChange}>
+                  <SelectTrigger className="h-8 w-auto min-w-32" aria-label={tLibrary("archivePeriod")}><SelectValue /></SelectTrigger>
+                  <SelectContent align="start" className="max-h-80">
+                    <SelectItem value={`${ALL_FILTER_VALUE}:${ALL_FILTER_VALUE}`}>{tLibrary("allTime")}</SelectItem>
+                    {archivePeriods.years.map((year) => <SelectItem key={`year-${year}`} value={`${year}:${ALL_FILTER_VALUE}`}>{tLibrary("allOfYear", { year })}</SelectItem>)}
+                    {[...archivePeriods.months].reverse().map((period) => <SelectItem key={`${period.year}-${period.month}`} value={`${period.year}:${period.month}`}>{new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(period.year, period.month - 1, 1)))}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
-
-              {/* Sort Mode Filter */}
-              <div className="col-span-1 flex items-center justify-between gap-1.5 bg-neutral-100/80 hover:bg-neutral-100 px-2.5 rounded-xl border border-border/60 transition-colors h-9 min-w-0">
-                <ArrowDownUp className="size-3.5 text-secondary shrink-0" strokeWidth={2.5} />
-                <Select
-                  value={sortMode}
-                  onValueChange={(value) => setSortMode(value as PlaylistSortMode)}
-                >
-                  <SelectTrigger
-                    aria-label={t("sort.ariaLabel")}
-                    className="h-7 border-0 bg-transparent px-1 text-xs font-bold shadow-none hover:text-primary focus:ring-0 w-full justify-between sm:w-auto"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="newest">{t("sort.newest")}</SelectItem>
-                    <SelectItem value="most-liked">{t("sort.mostLiked")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Add Track stays with the filters so tablet layouts do not strand it on its own row. */}
-              <div className="col-span-1 shrink-0">
-                <AddTrackDialog
-                  onTrackAdded={handleTrackAdded}
-                  isLoggedIn={Boolean(user) && !isForbidden}
-                />
-              </div>
-
+              <p className="mt-1 text-xs text-muted-foreground">{tLibrary("periodStats", { tracks: periodSongs.length, contributors: contributorCount })}</p>
             </div>
-
+            <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex"><LibraryBig className="size-4" /> {tLibrary("tagline")}</div>
           </div>
-        </motion.div>
 
-        {(engagementError || shareNotice || notifications.length > 0) && (
-          <div className="mb-8 space-y-3" aria-live="polite">
-            {engagementError && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm font-semibold text-destructive">
-                <span>{engagementError}</span>
-                <button
-                  type="button"
-                  aria-label={t("notification.dismissError")}
-                  title={t("notification.dismissError")}
-                  onClick={() => setEngagementError(null)}
-                  className="rounded-md p-1 hover:bg-destructive/10"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            )}
-            {shareNotice && (
-              <div className="rounded-xl border border-primary/30 bg-primary/10 px-4 py-3 text-sm font-semibold text-primary">
-                {shareNotice}
-              </div>
-            )}
-            {notifications.map((notification) => (
-              <div
-                key={notification.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-secondary/30 bg-secondary/10 px-4 py-3"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleNotificationOpen(notification)}
-                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                >
-                  <Bell className="size-5 shrink-0 text-secondary" />
-                  <span className="truncate text-sm font-bold text-foreground">
-                    {notification.type === "reply"
-                      ? t("notification.newReply", { name: notification.actorName })
-                      : t("notification.newComment", { name: notification.actorName })}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("notification.dismissNotification")}
-                  title={t("notification.dismissNotification")}
-                  onClick={() => dismissNotification(notification.id)}
-                  className="rounded-md p-1 text-muted-foreground hover:bg-secondary/10 hover:text-foreground"
-                >
-                  <X className="size-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
+          <Tabs value={tab} onValueChange={setTab} className="mt-5 lg:hidden"><TabsList variant="line" className="w-full justify-start gap-6 border-b"><TabsTrigger value="playlist" className="flex-none px-0"><ListMusic /> {tLibrary("playlist")}</TabsTrigger><TabsTrigger value="activity" className="flex-none px-0"><Activity /> {tLibrary("activity")}</TabsTrigger><TabsTrigger value="recap" className="flex-none px-0"><Sparkles /> {tLibrary("recap")}</TabsTrigger></TabsList></Tabs>
 
-        {/* Playlist */}
-        {filteredSongs.length === 0 ? (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="text-center py-20"
-          >
-            <h3 className="text-3xl font-black mb-3 text-foreground">
-              {searchQuery ? t("empty.noMatchingTitle") : t("empty.noTracksTitle")}
-            </h3>
-            <p className="text-lg text-muted-foreground mb-8 font-medium">
-              {searchQuery
-                ? t("empty.noMatchingDescription")
-                : t("empty.noTracksDescription")}
-            </p>
-            {!searchQuery && (
-              <div className="flex justify-center">
-                <AddTrackDialog onTrackAdded={handleTrackAdded} isLoggedIn={Boolean(user)} />
+          <Tabs value={tab} onValueChange={setTab} className="mt-5">
+            <TabsContent value="playlist" className="mt-0">
+              <div id="library-browser" className="grid scroll-mt-24 items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,0.85fr)] xl:grid-cols-[minmax(0,1.5fr)_minmax(380px,0.8fr)]">
+                <section className="min-w-0 overflow-hidden rounded-xl border bg-white shadow-sm" aria-label={tLibrary("trackList", { period: periodLabel })}>
+                  <div className="space-y-3 border-b p-3 sm:p-4">
+                    <div className="flex gap-2"><div className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t("search.placeholder")} aria-label={t("search.ariaLabel")} className="h-10 bg-muted/40 pl-9 pr-9" />{searchQuery && <Button type="button" variant="ghost" size="icon-sm" className="absolute right-1 top-1 size-8" onClick={() => setSearchQuery("")} aria-label={t("search.clearAriaLabel")}><X /></Button>}</div>
+                      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="relative size-10 shrink-0" aria-label={tLibrary("filterSort")}><SlidersHorizontal />{viewMode === "played" || viewMode === "unplayed" ? <span className="absolute right-1 top-1 size-1.5 rounded-full bg-[var(--chart-2)]" /> : null}</Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-56 p-1.5">
+                        <DropdownMenuLabel className="flex items-center gap-2"><ListFilter /> {tLibrary("listeningProgress")}</DropdownMenuLabel><DropdownMenuRadioGroup value={viewMode === "played" || viewMode === "unplayed" ? viewMode : "all"} onValueChange={(value) => setViewMode(value as PlaylistViewMode)}><DropdownMenuRadioItem value="all">{t("view.all")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="unplayed">{t("view.unplayed")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="played">{t("view.played")}</DropdownMenuRadioItem></DropdownMenuRadioGroup>
+                        <DropdownMenuSeparator /><DropdownMenuLabel>{t("sort.ariaLabel")}</DropdownMenuLabel><DropdownMenuRadioGroup value={sortMode} onValueChange={(value) => setSortMode(value as PlaylistSortMode)}><DropdownMenuRadioItem value="newest">{t("sort.newest")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="most-liked">{t("sort.mostLiked")}</DropdownMenuRadioItem></DropdownMenuRadioGroup>
+                      </DropdownMenuContent></DropdownMenu>
+                    </div>
+                    <div className="flex items-center justify-between gap-3"><div className="flex rounded-lg bg-muted p-1" role="group" aria-label={t("view.ariaLabel")}>{(["all", "saved", "mine"] as const).map((value) => <button key={value} type="button" onClick={() => setViewMode(value)} aria-pressed={viewMode === value} className={`h-7 rounded-md px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${viewMode === value ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{t(`viewShort.${value}`)}</button>)}</div><span className="text-xs text-muted-foreground">{sortMode === "newest" ? t("sort.newest") : t("sort.mostLiked")}</span></div>
+                  </div>
+                  {visibleSongs.length ? <TrackList songs={visibleSongs} activeId={currentActive?.id || null} playedIds={playedSongIds} pendingLikeSongIds={pendingLikeSongIds} pendingBookmarkSongIds={pendingBookmarkSongIds} isLoggedIn={isLoggedIn} onSelect={handleSongSelect} onLike={handleLikeToggle} onBookmark={handleBookmarkToggle} onComments={handleOpenEngagement} /> : <div className="grid place-items-center px-5 py-16 text-center"><span className="grid size-11 place-items-center rounded-full bg-secondary"><Music2 className="size-5 text-muted-foreground" /></span><h2 className="mt-4 text-base font-semibold">{periodSongs.length ? t("empty.noMatchingTitle") : t("empty.noTracksTitle")}</h2><p className="mt-1 max-w-xs text-sm text-muted-foreground">{periodSongs.length ? t("empty.noMatchingDescription") : t("empty.noTracksDescription")}</p>{periodSongs.length ? <Button type="button" variant="outline" className="mt-4" onClick={() => { setSearchQuery(""); setViewMode("all"); }}>{tLibrary("clearFilters")}</Button> : <Button type="button" className="mt-4 bg-[var(--chart-2)] text-white" onClick={() => setShareOpen(true)}><Plus /> {tLibrary("shareTrack")}</Button>}</div>}
+                  {filteredSongs.length > LIBRARY_PAGE_SIZE && <div className="flex items-center justify-between border-t px-4 py-3"><p className="text-xs text-muted-foreground">{tLibrary("showing", { from: (page - 1) * LIBRARY_PAGE_SIZE + 1, to: Math.min(page * LIBRARY_PAGE_SIZE, filteredSongs.length), total: filteredSongs.length })}</p><div className="flex items-center gap-1"><Button type="button" variant="outline" size="sm" className="h-8" disabled={page === 1} onClick={() => setPage((current) => current - 1)}><ChevronLeft /><span className="hidden sm:inline">{tLibrary("previous")}</span></Button><span className="px-2 text-xs text-muted-foreground">{page} / {pageCount}</span><Button type="button" variant="outline" size="sm" className="h-8" disabled={page === pageCount} onClick={() => setPage((current) => current + 1)}><span className="hidden sm:inline">{tLibrary("next")}</span><ChevronRight /></Button></div></div>}
+                </section>
+                <aside className="sticky top-24 hidden lg:block" aria-label={tLibrary("selectedPlayer")}>{player}</aside>
               </div>
-            )}
-          </motion.div>
-        ) : (
-          <div className="space-y-6 sm:space-y-8">
-            <PlaylistRecap songs={filteredSongs} onSelectSong={handleSongSelect} />
-            {currentActive && (
-              <VideoPlayer
-                song={currentActive}
-                autoplay={
-                  shouldAutoplayActiveVideo &&
-                  activeVideo?.id === currentActive.id
-                }
-                isLikePending={pendingLikeSongIds.has(currentActive.id)}
-                isLoggedIn={Boolean(user) && !isForbidden}
-                onLikeToggle={handleLikeToggle}
-                onOpenEngagement={handleOpenEngagement}
-                onVideoEnd={handleVideoEnd}
-                isBookmarked={currentActive.bookmarked}
-                isBookmarkPending={pendingBookmarkSongIds.has(currentActive.id)}
-                onBookmarkToggle={handleBookmarkToggle}
-                onShare={handleShare}
-                onDelete={
-                  user?.id &&
-                  !isForbidden &&
-                  currentActive.submitterUserId === user.id
-                    ? setSongPendingDeletion
-                    : undefined
-                }
-              />
-            )}
-            <ActivityPanel
-              onSelectSong={(songId) => {
-                const song = songs.find((item) => item.id === songId);
-                if (!song) return;
-                setSelectedYear(song.year);
-                setSelectedMonth(song.month);
-                handleSongSelect(song);
-              }}
-            />
-            <ThumbnailGrid
-              songs={filteredSongs}
-              activeVideoId={currentActive?.id || null}
-              playedSongIds={playedSongIds}
-              onSelect={handleSongSelect}
-              isLoggedIn={Boolean(user) && !isForbidden}
-              pendingBookmarkSongIds={pendingBookmarkSongIds}
-              onBookmarkToggle={handleBookmarkToggle}
-            />
-          </div>
-        )}
+            </TabsContent>
+            <TabsContent value="activity" className="mt-0"><ActivityFeed items={activity} songs={songs} status={activityStatus} onSelect={selectFromPanel} /></TabsContent>
+            <TabsContent value="recap" className="mt-0"><RecapPanel songs={periodSongs} onSelect={selectFromPanel} /></TabsContent>
+          </Tabs>
+          <footer className="mt-8 flex flex-col gap-2 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"><p>{tLibrary("footer")}</p><p>{periodSongs.length} {t("footer.track", { count: periodSongs.length })} · {periodLabel}</p></footer>
+        </main>
 
-        <Footer
-          trackCount={filteredSongs.length}
-          selectedMonth={selectedMonth}
-          selectedYear={selectedYear}
-        />
-        <AgentAccessDialog
-          open={agentAccessOpen}
-          onOpenChange={setAgentAccessOpen}
-          returnFocusRef={agentAccessReturnFocusRef}
-        />
-        <DeleteSongDialog
-          song={songPendingDeletion}
-          onOpenChange={(open) => {
-            if (!open) setSongPendingDeletion(null);
-          }}
-          onConfirm={handleDeleteSong}
-        />
-        <EngagementDialog
-          song={engagementSong}
-          open={Boolean(engagementSong)}
-          isLikePending={
-            engagementSong ? pendingLikeSongIds.has(engagementSong.id) : false
-          }
-          isLoggedIn={Boolean(user) && !isForbidden}
-          onOpenChange={(open) => {
-            if (!open) setEngagementSongId(null);
-          }}
-          onLikeToggle={handleLikeToggle}
-          onSummaryChange={applyEngagementSummary}
-        />
+        {currentActive && <MiniPlayer song={currentActive} onOpen={() => setMobilePlayerOpen(true)} />}
+        <Dialog open={mobilePlayerOpen} onOpenChange={setMobilePlayerOpen}><DialogContent className="max-h-[94vh] overflow-y-auto p-0 sm:max-w-2xl lg:hidden"><DialogHeader className="sr-only"><DialogTitle>{tLibrary("nowPlaying")}</DialogTitle><DialogDescription>{tLibrary("mobilePlayerDescription")}</DialogDescription></DialogHeader>{currentActive && <PlayerPanel song={currentActive} autoplay continuePlaying={continuePlaying} onContinuePlayingChange={(value) => { if (value !== continuePlaying) handleContinuePlayingToggle(); }} onEnded={handleVideoEnd} onLike={handleLikeToggle} onBookmark={handleBookmarkToggle} onComments={handleOpenEngagement} onShare={handleShare} onDelete={user?.id && !isForbidden && currentActive.submitterUserId === user.id ? setSongPendingDeletion : undefined} isLikePending={pendingLikeSongIds.has(currentActive.id)} isBookmarkPending={pendingBookmarkSongIds.has(currentActive.id)} isLoggedIn={isLoggedIn} compact />}</DialogContent></Dialog>
+
+        <AddTrackDialog open={shareOpen} onOpenChange={setShareOpen} onTrackAdded={handleTrackAdded} isLoggedIn={isLoggedIn} />
+        <AgentAccessDialog open={agentAccessOpen} onOpenChange={setAgentAccessOpen} returnFocusRef={agentAccessReturnFocusRef} />
+        <DeleteSongDialog song={songPendingDeletion} onOpenChange={(open) => { if (!open) setSongPendingDeletion(null); }} onConfirm={handleDeleteSong} />
+        <EngagementDialog song={engagementSong} open={Boolean(engagementSong)} isLikePending={engagementSong ? pendingLikeSongIds.has(engagementSong.id) : false} isLoggedIn={isLoggedIn} onOpenChange={(open) => { if (!open) setEngagementSongId(null); }} onLikeToggle={handleLikeToggle} onSummaryChange={applyEngagementSummary} />
+        <Dialog open={authPromptOpen} onOpenChange={setAuthPromptOpen}><DialogContent className="bg-white sm:max-w-sm"><DialogHeader><DialogTitle>{tLibrary("signInTitle")}</DialogTitle><DialogDescription>{tHome("signInPrompt", { domain: ALLOWED_EMAIL_DOMAIN })}</DialogDescription></DialogHeader><SignInButton forceRedirectUrl="/" signUpForceRedirectUrl="/"><Button variant="outline" className="h-10 w-full"><GoogleIcon className="size-4" /> {tAuth("signIn")}</Button></SignInButton></DialogContent></Dialog>
+
+        <div className="pointer-events-none fixed inset-x-4 top-20 z-[70] flex justify-center" aria-live="polite">{(engagementError || shareNotice) && <div className={`pointer-events-auto flex max-w-lg items-center gap-2 rounded-full px-4 py-2.5 text-xs font-medium shadow-xl ${engagementError ? "bg-destructive text-white" : "bg-neutral-900 text-white"}`}>{!engagementError && <Check className="size-3.5 text-emerald-400" />}{engagementError || shareNotice}<button type="button" className="ml-1 rounded-full p-0.5 hover:bg-white/10" onClick={() => { setEngagementError(null); setShareNotice(null); }} aria-label={t("notification.dismissNotification")}><X className="size-3" /></button></div>}</div>
       </div>
-    </div>
+
   );
 }

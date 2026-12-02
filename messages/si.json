@@ -101,6 +101,11 @@
       "track": "{count, plural, one {# ගීතය} other {# ගීත}}",
       "inPeriod": "{period} හි",
       "total": "සම්පූර්ණ"
+    },
+    "viewShort": {
+      "all": "සියල්ල",
+      "saved": "Saved",
+      "mine": "Mine"
     }
   },
   "addTrack": {
@@ -123,9 +128,14 @@
       "failedToPreview": "Failed to preview link",
       "confirmDuplicate": "Confirm that this is an intentional re-share",
       "failedToRead": "එකතු කළ ගීතය කියවීමට අපොහොසත් විය",
-      "somethingWentWrong": "දෝෂයක් ඇති විය"
+      "somethingWentWrong": "දෝෂයක් ඇති විය",
+      "invalidUrl": "Use a valid YouTube watch, share, embed, or Shorts URL.",
+      "clipboardBlocked": "Clipboard access was blocked. Paste the link into the field instead."
     },
-    "signInToAddTrack": "Sign in with a {domain} account to add a track"
+    "signInToAddTrack": "Sign in with a {domain} account to add a track",
+    "linkReady": "Link ready",
+    "automaticPreview": "Track details load automatically. Nothing is submitted until you confirm.",
+    "previewLoaded": "Preview loaded automatically"
   },
   "videoPlayer": {
     "iframeTitle": "YouTube වීඩියෝව",
@@ -134,13 +144,13 @@
     "openComments": "අදහස් බලන්න",
     "added": "{date} දින එකතු කළා",
     "byArtist": "{artist} විසින්",
-    "signInToLike": "Sign in with a {domain} account to like"
-    ,"save": "Save"
-    ,"saved": "Saved"
-    ,"removeSaved": "Remove from saved"
-    ,"share": "Share"
-    ,"delete": "Delete"
-    ,"viaAgent": "via {agent}"
+    "signInToLike": "Sign in with a {domain} account to like",
+    "save": "Save",
+    "saved": "Saved",
+    "removeSaved": "Remove from saved",
+    "share": "Share",
+    "delete": "Delete",
+    "viaAgent": "via {agent}"
   },
   "agentAccessDialog": {
     "title": "Agent access",
@@ -205,7 +215,9 @@
       "somethingWentWrong": "දෝෂයක් ඇති විය"
     },
     "signInToLike": "Sign in with a {domain} account to like",
-    "signInToInteract": "Sign in with a {domain} account to add a track / like / comment"
+    "signInToInteract": "Sign in with a {domain} account to add a track / like / comment",
+    "like": "ප්‍රිය කරන්න",
+    "unlike": "ප්‍රිය ඉවත් කරන්න"
   },
   "recap": {
     "title": "Playlist recap",
@@ -236,5 +248,51 @@
     "title": "යම් දෝෂයක් සිදු විය",
     "description": "ධාවන ලැයිස්තුව පූරණය කිරීමට නොහැකි විය. කරුණාකර මොහොතකින් නැවත උත්සාහ කරන්න.",
     "tryAgain": "නැවත උත්සාහ කරන්න"
+  },
+  "library": {
+    "home": "FM Playlist home",
+    "playlist": "Playlist",
+    "activity": "Activity",
+    "recap": "Recap",
+    "share": "Share",
+    "shareTrack": "ගීතයක් එකතු කරන්න",
+    "notifications": "Notifications",
+    "noNotifications": "No unread notifications",
+    "accountSettings": "Open account and settings",
+    "agentApiGuide": "Agent API guide",
+    "guest": "Guest listener",
+    "communityPlaylist": "Community playlist",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "archivePeriod": "Archive period",
+    "allTime": "All time",
+    "allOfYear": "All of {year}",
+    "periodStats": "{tracks, plural, one {# track} other {# tracks}} · {contributors, plural, one {# contributor} other {# contributors}}",
+    "tagline": "A shared archive of the FM crew’s music",
+    "filterSort": "Filter and sort tracks",
+    "listeningProgress": "Listening progress",
+    "clearFilters": "Clear filters",
+    "showing": "Showing {from}–{to} of {total}",
+    "previous": "Previous",
+    "next": "Next",
+    "selectedPlayer": "Selected track player",
+    "footer": "Made for discovering each other’s music, one track at a time.",
+    "nowPlaying": "Now playing",
+    "mobilePlayerDescription": "Expanded mobile YouTube player",
+    "signInTitle": "Sign in to join in",
+    "unknownArtist": "Unknown artist",
+    "playTrack": "Play: {title} by {artist}",
+    "nowPlayingTrack": "Now playing: {title} by {artist}",
+    "openPlayer": "Open player for {title}",
+    "expandPlayer": "Expand player",
+    "playVideo": "Open and play video",
+    "loading": "පූරණය වෙමින්...",
+    "activityDescription": "The latest shares, likes, comments, and replies across FM Playlist.",
+    "emptyRecap": "Share a track in this period to start the story.",
+    "paste": "Paste",
+    "cancel": "Cancel",
+    "optional": "Optional",
+    "noteLabel": "Why this track?",
+    "trackList": "{period} track list"
   }
 }

@@ -101,6 +101,11 @@
       "track": "{count, plural, other {트랙 #개}}",
       "inPeriod": "{period}",
       "total": "전체"
+    },
+    "viewShort": {
+      "all": "전체",
+      "saved": "Saved",
+      "mine": "Mine"
     }
   },
   "addTrack": {
@@ -123,9 +128,14 @@
       "failedToPreview": "Failed to preview link",
       "confirmDuplicate": "Confirm that this is an intentional re-share",
       "failedToRead": "추가된 트랙을 불러오지 못했습니다",
-      "somethingWentWrong": "오류가 발생했습니다"
+      "somethingWentWrong": "오류가 발생했습니다",
+      "invalidUrl": "Use a valid YouTube watch, share, embed, or Shorts URL.",
+      "clipboardBlocked": "Clipboard access was blocked. Paste the link into the field instead."
     },
-    "signInToAddTrack": "{domain} 계정으로 로그인하여 트랙 추가"
+    "signInToAddTrack": "{domain} 계정으로 로그인하여 트랙 추가",
+    "linkReady": "Link ready",
+    "automaticPreview": "Track details load automatically. Nothing is submitted until you confirm.",
+    "previewLoaded": "Preview loaded automatically"
   },
   "videoPlayer": {
     "iframeTitle": "YouTube 동영상",
@@ -134,13 +144,13 @@
     "openComments": "댓글 열기",
     "added": "{date} 추가됨",
     "byArtist": "{artist}",
-    "signInToLike": "{domain} 계정으로 로그인하여 좋아요 누르기"
-    ,"save": "Save"
-    ,"saved": "Saved"
-    ,"removeSaved": "Remove from saved"
-    ,"share": "Share"
-    ,"delete": "Delete"
-    ,"viaAgent": "via {agent}"
+    "signInToLike": "{domain} 계정으로 로그인하여 좋아요 누르기",
+    "save": "Save",
+    "saved": "Saved",
+    "removeSaved": "Remove from saved",
+    "share": "Share",
+    "delete": "Delete",
+    "viaAgent": "via {agent}"
   },
   "agentAccessDialog": {
     "title": "Agent access",
@@ -205,7 +215,9 @@
       "somethingWentWrong": "오류가 발생했습니다"
     },
     "signInToLike": "{domain} 계정으로 로그인하여 좋아요 누르기",
-    "signInToInteract": "{domain} 계정으로 로그인하여 트랙 추가 / 좋아요 / 댓글 작성"
+    "signInToInteract": "{domain} 계정으로 로그인하여 트랙 추가 / 좋아요 / 댓글 작성",
+    "like": "좋아요",
+    "unlike": "좋아요 취소"
   },
   "recap": {
     "title": "Playlist recap",
@@ -236,5 +248,51 @@
     "title": "문제가 발생했습니다",
     "description": "플레이리스트를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.",
     "tryAgain": "다시 시도"
+  },
+  "library": {
+    "home": "FM Playlist home",
+    "playlist": "Playlist",
+    "activity": "Activity",
+    "recap": "Recap",
+    "share": "Share",
+    "shareTrack": "트랙 추가",
+    "notifications": "Notifications",
+    "noNotifications": "No unread notifications",
+    "accountSettings": "Open account and settings",
+    "agentApiGuide": "Agent API guide",
+    "guest": "Guest listener",
+    "communityPlaylist": "Community playlist",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "archivePeriod": "Archive period",
+    "allTime": "All time",
+    "allOfYear": "All of {year}",
+    "periodStats": "{tracks, plural, one {# track} other {# tracks}} · {contributors, plural, one {# contributor} other {# contributors}}",
+    "tagline": "A shared archive of the FM crew’s music",
+    "filterSort": "Filter and sort tracks",
+    "listeningProgress": "Listening progress",
+    "clearFilters": "Clear filters",
+    "showing": "Showing {from}–{to} of {total}",
+    "previous": "Previous",
+    "next": "Next",
+    "selectedPlayer": "Selected track player",
+    "footer": "Made for discovering each other’s music, one track at a time.",
+    "nowPlaying": "Now playing",
+    "mobilePlayerDescription": "Expanded mobile YouTube player",
+    "signInTitle": "Sign in to join in",
+    "unknownArtist": "Unknown artist",
+    "playTrack": "Play: {title} by {artist}",
+    "nowPlayingTrack": "Now playing: {title} by {artist}",
+    "openPlayer": "Open player for {title}",
+    "expandPlayer": "Expand player",
+    "playVideo": "Open and play video",
+    "loading": "불러오는 중...",
+    "activityDescription": "The latest shares, likes, comments, and replies across FM Playlist.",
+    "emptyRecap": "Share a track in this period to start the story.",
+    "paste": "Paste",
+    "cancel": "Cancel",
+    "optional": "Optional",
+    "noteLabel": "Why this track?",
+    "trackList": "{period} track list"
   }
 }
